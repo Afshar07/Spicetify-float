@@ -26,6 +26,9 @@ export enum ELyricsStatus {
   Idle = 'idle',
   Loading = 'loading',
   Synced = 'synced',
+  /** No timestamps: line times are estimated and can be corrected. */
+  Estimated = 'estimated',
+  /** No timestamps and no track length to estimate from. */
   Unsynced = 'unsynced',
   Unavailable = 'unavailable',
 }
@@ -56,6 +59,12 @@ export interface ITrack {
 export interface ILyricLine {
   startMs: number
   text: string
+}
+
+/** A line the user pinned to a playback position. */
+export interface ILineAnchor {
+  index: number
+  ms: number
 }
 
 export interface ILyrics {

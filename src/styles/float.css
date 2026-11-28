@@ -558,6 +558,12 @@ html:has(> body > .float-root--pip) > body {
   gap: 6px;
 }
 
+.fl-lyrics__tools {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
 .fl-lyrics__source {
   padding: 0 5px;
   border-radius: 999px;
@@ -577,6 +583,10 @@ html:has(> body > .float-root--pip) > body {
   line-height: 15px;
   text-transform: uppercase;
   white-space: pre;
+}
+
+.fl-lyrics__live--estimated {
+  color: var(--fl-secondary);
 }
 
 .float-root .fl-lyrics__resume {
@@ -651,7 +661,7 @@ html:has(> body > .float-root--pip) > body {
 /* Current-line marker: a cue that does not rely on color alone. */
 .fl-line.is-current::before {
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   width: 2px;
   border-radius: 1px;
   background: var(--fl-accent);
@@ -768,6 +778,11 @@ html:has(> body > .float-root--pip) > body {
 
 .fl-player--narrow .fl-lyrics__foot {
   display: none;
+}
+
+/* The correction hint is needed in both layouts. */
+.fl-player--narrow .fl-lyrics__foot--hint {
+  display: block;
 }
 
 /* Lyrics-only keeps the host size and the same live lyrics component. */

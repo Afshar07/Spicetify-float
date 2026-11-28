@@ -94,6 +94,12 @@ function seekTo(positionMs: number): void {
   progressMs.value = clamped
 }
 
+/** Reads the player clock now rather than waiting for the next tick. */
+function refreshProgress(): number {
+  progressMs.value = Spicetify.Player.getProgress() || 0
+  return progressMs.value
+}
+
 function togglePlay(): void {
   if (!track.value) return
   Spicetify.Player.togglePlay()
@@ -133,6 +139,7 @@ export function usePlayback() {
     next,
     previous,
     seekTo,
+    refreshProgress,
     seekBy: (deltaMs: number) => seekTo(Spicetify.Player.getProgress() + deltaMs),
     toggleShuffle,
     cycleRepeat,
