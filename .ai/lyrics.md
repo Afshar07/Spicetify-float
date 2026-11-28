@@ -4,8 +4,9 @@
 
 - `src/services/lyrics.ts`: Spotify/LRCLIB requests and Spotify, LRC, plain parsing.
 - `src/composables/useLyrics.ts`: loading states, last-result cache, active line.
+- `src/services/timing.ts`: estimated line times and saved corrections.
 - `src/components/LyricsView.vue`: following, scrolling, line selection, messages.
-- Contracts: `ITrack`, `ILyrics`, `ILyricLine`, `ELyricsStatus` in `src/types/float.ts`.
+- Contracts: `ITrack`, `ILyrics`, `ILyricLine`, `ILineAnchor`, `ELyricsStatus` in `src/types/float.ts`.
 
 ## Provider and privacy contracts
 
@@ -27,7 +28,7 @@
 ## Parsing and state
 
 - Trim blank edges while retaining internal blank pause lines.
-- Spotify lines use millisecond timestamps; `UNSYNCED` has no active highlighting.
+- Spotify lines use millisecond timestamps; `UNSYNCED` lines use estimated timing.
 - LRC supports multiple timestamps per line and sorts parsed lines by start time.
   Plain lyrics remain unsynced.
 - LRCLIB results carry `source: 'lrclib'`, retained in the last-result cache;
@@ -39,8 +40,13 @@
 - `useLyrics` caches only the last track result (including null), keyed by URI.
   It ignores a response for display if the current track URI has changed.
   Requests are not currently aborted; do not document this as cancellation.
-- States: idle, loading, synced, unsynced, unavailable. Active index is -1 before
-  the first line and for unsynced lyrics.
+- States: idle, loading, synced, estimated, unsynced, unavailable. Lyrics without
+  timestamps are `estimated` when the track length is known, otherwise
+  `unsynced`. Active index is -1 before the first line and for unsynced lyrics.
+- Estimates share time between lines by text length, inside an assumed intro and
+  outro. Clicking an estimated line pins it to the current position (no seek);
+  newer pins replace conflicting ones. `float:timing` in localStorage keeps pins
+  per track URI with a text signature, for at most 200 tracks. Reset removes them.
 - Lyrics load when the expanded lyrics component mounts, not in the compact dock.
 
 ## View behavior and verification
@@ -49,8 +55,10 @@
   suspend following; Resume live restores it. Selecting a synced line seeks.
 - Each line uses `dir="auto"` so right-to-left text aligns and punctuates
   correctly.
+- The header shows Estimated in place of Live, plus Reset once a line is pinned.
+  The correction hint is visible in wide and narrow layouts.
 - New lyrics or layout changes reset following. Reduced-motion preference
-  disables smooth centering. Unsynced lines do not seek.
+  disables smooth centering. Estimated and unsynced lines do not seek.
 - The Lyrics heading is always present. Live appears only for synced lyrics
   while following, and becomes Resume live after manual scrolling; neither
   indicator identifies a provider.

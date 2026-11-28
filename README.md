@@ -47,7 +47,9 @@ window has focus. Do the same again (or close the window) to dismiss.
 - **Wide vs narrow** — drag the window's edge. Under 640 px wide it becomes the narrow, lyrics-first
   layout; the size is remembered for next time.
 - **Lyrics** — the current line stays centered. Scroll to browse; a **Resume live** button brings you
-  back. Click any line to jump there.
+  back. In synced lyrics, click any line to jump there.
+- **Estimated timing** — lyrics without timestamps scroll at an estimated pace. Click a line as you
+  hear it start to correct the timing; more clicks refine it. **Reset** removes your corrections.
 
 | Key | Action |
 | --- | --- |
@@ -78,6 +80,7 @@ src/
   services/host.ts        PiP window host and the inline (in-Spotify) fallback host
   services/lyrics.ts      lyric sources and parsing
   services/prefs.ts       persisted preferences and layout thresholds
+  services/timing.ts      estimated lyric timing and saved corrections
   composables/            usePlayback (shared player state), useLyrics, useLayout
   components/             FloatApp, CompactDock, ExpandedPlayer, LyricsView, SeekBar, …
   styles/float.css        all styles, scoped under .float-root
@@ -128,7 +131,9 @@ document shares no styles or fonts with Spotify.
 - **Lyrics availability.** Spotify's lyrics endpoint is internal and can change or be restricted by
   account or region. The LRCLIB fallback sends the track title, artist, album and duration to
   lrclib.net; its matches can occasionally be for a different version of a song. Podcasts and local
-  files have no lyrics. Unsynced lyrics are shown without highlighting or click-to-seek.
+  files have no lyrics. Timing for lyrics without
+  timestamps is a guess from line length, and drifts between the lines you correct; clicking a line
+  there sets its time and does not seek.
 - **Typeface.** Inter is embedded for Latin text only; other scripts use the system font.
 - **Launcher.** The button uses `Spicetify.Topbar`. If a Spotify update outruns Spicetify's top-bar
   support, the button will not appear until Spicetify is updated.

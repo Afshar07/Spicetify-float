@@ -7,13 +7,16 @@ import { ELayout, ELyricsStatus } from '../types/float'
 const props = defineProps<{ layout: ELayout; lyricsOnly?: boolean }>()
 
 const { track, seekTo } = usePlayback()
-const { lyrics, status, activeIndex } = useLyrics()
+const { lyrics, lines, status, activeIndex, isCorrected, pin, resetTiming } = useLyrics()
 
 const scroller = ref<HTMLElement | null>(null)
 /** False while the user scrolls by hand; the view stops following the song. */
 const following = ref(true)
 
 const isSynced = computed(() => status.value === ELyricsStatus.Synced)
+const isEstimated = computed(() => status.value === ELyricsStatus.Estimated)
+/** Whether there is a current line to highlight and follow. */
+const isTimed = computed(() => isSynced.value || isEstimated.value)
 
 const message = computed(() => {
   switch (status.value) {
@@ -30,11 +33,12 @@ const message = computed(() => {
 
 const footnote = computed(() => {
   if (isSynced.value) return 'Synced to playback'
+  if (isEstimated.value) return 'Estimated · click each line as it starts'
   return status.value === ELyricsStatus.Unsynced ? 'These lyrics aren’t time-synced' : ''
 })
 
 function lineClass(index: number): string {
-  if (!isSynced.value) return 'is-near'
+  if (!isTimed.value) return 'is-near'
   const distance = Math.abs(index - Math.max(activeIndex.value, 0))
   if (index === activeIndex.value) return 'is-current'
   return distance <= 1 ? 'is-near' : ''
@@ -55,7 +59,7 @@ function centerActiveLine(smooth: boolean): void {
 }
 
 function pauseFollowing(): void {
-  if (isSynced.value) following.value = false
+  if (isTimed.value) following.value = false
 }
 
 function resumeFollowing(): void {
@@ -67,10 +71,17 @@ function onScrollKey(event: KeyboardEvent): void {
   if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) pauseFollowing()
 }
 
-function selectLine(startMs: number): void {
-  if (!isSynced.value) return
-  seekTo(startMs)
-  following.value = true
+/** Synced: jump to the line. Estimated: the line starts now. */
+async function selectLine(index: number, startMs: number): Promise<void> {
+  if (isEstimated.value) {
+    pin(index)
+    following.value = true
+    await nextTick()
+    centerActiveLine(true)
+  } else if (isSynced.value) {
+    seekTo(startMs)
+    following.value = true
+  }
 }
 
 watch(activeIndex, () => {
@@ -102,12 +113,26 @@ onMounted(() => centerActiveLine(false))
         </span>
         <span class="fl-caption">Lyrics</span>
       </div>
-      <template v-if="isSynced">
-        <span v-if="following" class="fl-lyrics__live">Live</span>
+      <div v-if="isTimed" class="fl-lyrics__tools">
+        <button
+          v-if="isEstimated && isCorrected"
+          type="button"
+          class="fl-lyrics__resume"
+          @click="resetTiming"
+        >
+          Reset
+        </button>
+        <span
+          v-if="following"
+          class="fl-lyrics__live"
+          :class="{ 'fl-lyrics__live--estimated': isEstimated }"
+        >
+          {{ isEstimated ? 'Estimated' : 'Live' }}
+        </span>
         <button v-else type="button" class="fl-lyrics__resume" @click="resumeFollowing">
           Resume live
         </button>
-      </template>
+      </div>
     </header>
 
     <div
@@ -122,7 +147,7 @@ onMounted(() => centerActiveLine(false))
     >
       <ol class="fl-lyrics__lines">
         <li
-          v-for="(line, index) in lyrics.lines"
+          v-for="(line, index) in lines"
           :key="index"
           :data-current="index === activeIndex ? '' : undefined"
         >
@@ -132,9 +157,10 @@ onMounted(() => centerActiveLine(false))
             class="fl-line"
             :class="lineClass(index)"
             tabindex="-1"
-            :disabled="!isSynced"
+            :disabled="!isTimed"
+            :title="isEstimated ? 'This line starts now' : undefined"
             :aria-current="index === activeIndex ? 'true' : undefined"
-            @click="selectLine(line.startMs)"
+            @click="selectLine(index, line.startMs)"
           >
             {{ line.text || '♪' }}
           </button>
@@ -143,6 +169,6 @@ onMounted(() => centerActiveLine(false))
     </div>
     <p v-else class="fl-lyrics__message" role="status">{{ message }}</p>
 
-    <p class="fl-lyrics__foot">{{ footnote }}</p>
+    <p class="fl-lyrics__foot" :class="{ 'fl-lyrics__foot--hint': isEstimated }">{{ footnote }}</p>
   </section>
 </template>
