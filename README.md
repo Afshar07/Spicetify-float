@@ -103,8 +103,9 @@ document shares no styles or fonts with Spotify.
   correct when the browser clamps a size.
 - **Lyrics** come from Spotify's own lyrics service through the client's authenticated request
   builder — the approach used by the Lyric Miniplayer extension. If Spotify has no time-synced lyrics,
-  FLOAT asks [LRCLIB](https://lrclib.net) and parses its LRC. Lyrics load only while the expanded
-  player is open.
+  FLOAT asks [LRCLIB](https://lrclib.net) and parses its LRC. If the exact match has no timestamps,
+  it searches LRCLIB for a synced version of the same title, artist and length. Lyrics load only while
+  the expanded player is open.
 
 ## Limitations
 

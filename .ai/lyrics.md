@@ -15,11 +15,14 @@
 - Spotify endpoint: `https://spclient.wg.spotify.com/color-lyrics/v2`.
   This is an internal integration, not a stable public API.
 - If Spotify lacks synced lyrics, query `https://lrclib.net/api/get` with title,
-  primary artist, album, and rounded duration in seconds.
+  primary artist, album, and rounded duration in seconds. If that yields no
+  synced lyrics, query `/api/search` with title and primary artist only. Accept
+  results whose normalized title matches, whose artist contains the primary
+  artist, and whose duration is within 2 s; try the closest duration first.
 - Never send Spotify tokens to LRCLIB, persist them, or log them. Changes to
   third-party data sharing require explicit review and updated user-facing docs.
 - Prefer synced Spotify, then synced LRCLIB, then available unsynced Spotify
-  or LRCLIB text. Provider failures resolve to missing lyrics, not playback failure.
+  or LRCLIB text (exact record before search matches). Provider failures resolve to missing lyrics, not playback failure.
 
 ## Parsing and state
 
@@ -44,6 +47,8 @@
 
 - Center the active synced line while following. Manual wheel/touch/scroll keys
   suspend following; Resume live restores it. Selecting a synced line seeks.
+- Each line uses `dir="auto"` so right-to-left text aligns and punctuates
+  correctly.
 - New lyrics or layout changes reset following. Reduced-motion preference
   disables smooth centering. Unsynced lines do not seek.
 - The Lyrics heading is always present. Live appears only for synced lyrics

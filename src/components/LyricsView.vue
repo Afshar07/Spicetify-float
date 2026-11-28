@@ -128,6 +128,7 @@ onMounted(() => centerActiveLine(false))
         >
           <button
             type="button"
+            dir="auto"
             class="fl-line"
             :class="lineClass(index)"
             tabindex="-1"

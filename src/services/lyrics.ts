@@ -1,7 +1,9 @@
 import type { ILyricLine, ILyrics, ITrack } from '../types/float'
 
 const SPOTIFY_LYRICS_HOST = 'https://spclient.wg.spotify.com/color-lyrics/v2'
-const LRCLIB_ENDPOINT = 'https://lrclib.net/api/get'
+const LRCLIB_ENDPOINT = 'https://lrclib.net/api'
+/** A search result further off than this is likely a different version. */
+const DURATION_TOLERANCE_S = 2
 
 interface ISpotifyLyricsBody {
   lyrics?: {
@@ -11,6 +13,9 @@ interface ISpotifyLyricsBody {
 }
 
 interface ILrclibBody {
+  trackName?: string
+  artistName?: string
+  duration?: number
   syncedLyrics?: string | null
   plainLyrics?: string | null
 }
@@ -101,23 +106,80 @@ async function fetchFromSpotify(trackId: string): Promise<ILyrics | null> {
   }
 }
 
-async function fetchFromLrclib(track: ITrack): Promise<ILyrics | null> {
-  if (!track.title || !track.primaryArtist) return null
+/** Resolves to null on any failure, so one request cannot block the other. */
+async function requestLrclib(path: string, params: Record<string, string>): Promise<unknown> {
   try {
-    const query = new URLSearchParams({
-      track_name: track.title,
-      artist_name: track.primaryArtist,
-      album_name: track.album,
-      duration: String(Math.round(track.durationMs / 1000)),
-    })
-    const response = await fetch(`${LRCLIB_ENDPOINT}?${query}`)
-    if (!response.ok) return null
-    const body = (await response.json()) as ILrclibBody
-    if (body.syncedLyrics) return parseLrc(body.syncedLyrics)
-    return body.plainLyrics ? parsePlain(body.plainLyrics) : null
+    const response = await fetch(`${LRCLIB_ENDPOINT}/${path}?${new URLSearchParams(params)}`)
+    return response.ok ? await response.json() : null
   } catch {
     return null
   }
+}
+
+/** Ignores case, accents, punctuation and Arabic/Persian letter variants. */
+function normalizeName(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+/** Search results for the same song and length, closest duration first. */
+function matchingRecords(results: unknown, track: ITrack): ILrclibBody[] {
+  const title = normalizeName(track.title)
+  const artist = normalizeName(track.primaryArtist)
+  if (!Array.isArray(results) || !title || !artist || !track.durationMs) return []
+  const offBy = (record: ILrclibBody) => Math.abs((record.duration ?? Infinity) - track.durationMs / 1000)
+  return (results as ILrclibBody[])
+    .filter(
+      (record) =>
+        normalizeName(record.trackName ?? '') === title &&
+        // Whole words: the record may list featured artists as well.
+        ` ${normalizeName(record.artistName ?? '')} `.includes(` ${artist} `) &&
+        offBy(record) <= DURATION_TOLERANCE_S,
+    )
+    .sort((a, b) => offBy(a) - offBy(b))
+}
+
+function firstLyrics(
+  records: ILrclibBody[],
+  field: 'syncedLyrics' | 'plainLyrics',
+  parse: (text: string) => ILyrics | null,
+): ILyrics | null {
+  for (const record of records) {
+    const text = record[field]
+    const lyrics = text ? parse(text) : null
+    if (lyrics) return lyrics
+  }
+  return null
+}
+
+/**
+ * Tries the exact lookup, then searches for another record with timestamps.
+ * Plain text is returned only when neither has synced lyrics.
+ */
+async function fetchFromLrclib(track: ITrack): Promise<ILyrics | null> {
+  if (!track.title || !track.primaryArtist) return null
+  const names = { track_name: track.title, artist_name: track.primaryArtist }
+
+  const body = await requestLrclib('get', {
+    ...names,
+    album_name: track.album,
+    duration: String(Math.round(track.durationMs / 1000)),
+  })
+  const exact = body ? [body as ILrclibBody] : []
+  const exactSynced = firstLyrics(exact, 'syncedLyrics', parseLrc)
+  if (exactSynced) return exactSynced
+
+  const found = matchingRecords(await requestLrclib('search', names), track)
+  return (
+    firstLyrics(found, 'syncedLyrics', parseLrc) ??
+    firstLyrics([...exact, ...found], 'plainLyrics', parsePlain)
+  )
 }
 
 /**

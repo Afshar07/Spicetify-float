@@ -651,7 +651,7 @@ html:has(> body > .float-root--pip) > body {
 /* Current-line marker: a cue that does not rely on color alone. */
 .fl-line.is-current::before {
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   width: 2px;
   border-radius: 1px;
   background: var(--fl-accent);
