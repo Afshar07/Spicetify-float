@@ -47,6 +47,14 @@
   outro. Clicking an estimated line pins it to the current position (no seek);
   newer pins replace conflicting ones. `float:timing` in localStorage keeps pins
   per track URI with a text signature, for at most 200 tracks. Reset removes them.
+- Clicking a line moves focus to the lyric area (without a focus ring), so later
+  keys neither outline the old line nor activate it.
+- In estimated mode, Down/Up pin the next/previous non-empty line. Stepping
+  continues from the last pinned line for 30 s of playback, otherwise (or after
+  seeking back) from the highlighted line. In a song with no pins, Down within
+  the first 30 s pins the first line. Held keys do not repeat.
+- `FloatApp.vue` provides the shortcut target through `composables/keyTarget.ts`;
+  `LyricsView` listens on it.
 - Lyrics load when the expanded lyrics component mounts, not in the compact dock.
 
 ## View behavior and verification

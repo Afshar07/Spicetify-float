@@ -30,6 +30,14 @@ export function pinLine(anchors: ILineAnchor[], index: number, ms: number): ILin
   return [...kept, { index, ms }].sort((a, b) => a.index - b.index)
 }
 
+/** The nearest line with text before or after `from`, or null if there is none. */
+export function adjacentLine(lines: ILyricLine[], from: number, step: 1 | -1): number | null {
+  for (let index = from + step; index >= 0 && index < lines.length; index += step) {
+    if (lines[index]?.text.trim()) return index
+  }
+  return null
+}
+
 /** Gives every line a start time, passing exactly through the pinned lines. */
 export function estimateLines(
   lines: ILyricLine[],

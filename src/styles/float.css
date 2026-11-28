@@ -622,6 +622,10 @@ html:has(> body > .float-root--pip) > body {
   outline-offset: -2px;
 }
 
+.float-root .fl-lyrics__scroll.is-click-focus:focus-visible {
+  outline: none;
+}
+
 /* Half a viewport of padding lets the first and last line reach the center. */
 .float-root .fl-lyrics__lines {
   padding-block: 50cqh;

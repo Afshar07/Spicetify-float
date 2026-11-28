@@ -49,13 +49,17 @@ window has focus. Do the same again (or close the window) to dismiss.
 - **Lyrics** — the current line stays centered. Scroll to browse; a **Resume live** button brings you
   back. In synced lyrics, click any line to jump there.
 - **Estimated timing** — lyrics without timestamps scroll at an estimated pace. Click a line as you
-  hear it start to correct the timing; more clicks refine it. **Reset** removes your corrections.
+  hear it start to correct the timing, or press `↓` as each following line starts (`↑` for the
+  previous line); more corrections refine it. On a song you have not corrected, pressing `↓` as
+  the singing starts marks the first line, if that is within the first 30 seconds. **Reset** removes
+  your corrections.
 
 | Key | Action |
 | --- | --- |
 | Space | Play / pause |
 | ← / → | Seek −5 / +5 seconds |
 | Tab · Enter | Focus · activate |
+| ↓ / ↑ | Estimated lyrics: the next / previous line starts now |
 | Escape | Return to the compact dock |
 | Ctrl+M | Open / close FLOAT (also works from Spotify) |
 

@@ -43,6 +43,7 @@
 
 - Ctrl+M toggles FLOAT from Spotify or the PiP window; it is not system-wide.
 - Within FLOAT: Space toggles playback, left/right seek ±5 s, Escape collapses.
+  Up/down time lines when estimated lyrics are shown (see `lyrics.md`).
   Preserve text-entry exclusions and native Space activation on buttons.
 - Expanded player has a manual Dim player / Restore brightness toggle beside
   Collapse. It fades content to 40% opacity without changing playback, lyric

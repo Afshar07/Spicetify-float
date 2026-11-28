@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, provide } from 'vue'
+import { keyTargetKey } from '../composables/keyTarget'
 import { useLayout } from '../composables/useLayout'
 import { usePlayback } from '../composables/usePlayback'
 import { EHostKind, ELayout, type IFloatHost } from '../types/float'
@@ -16,6 +17,7 @@ const { togglePlay, seekBy } = usePlayback()
 // In PiP the whole window is ours; inline, only keys pressed inside the dock.
 const keyTarget: Window | HTMLElement =
   props.host.kind === EHostKind.Pip ? props.host.window : props.host.root
+provide(keyTargetKey, keyTarget)
 
 function onKeydown(event: Event): void {
   const key = event as KeyboardEvent
