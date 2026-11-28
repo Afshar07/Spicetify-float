@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { keyTargetKey } from '../composables/keyTarget'
 import { useLyrics } from '../composables/useLyrics'
 import { usePlayback } from '../composables/usePlayback'
 import { ELayout, ELyricsStatus } from '../types/float'
@@ -7,7 +8,8 @@ import { ELayout, ELyricsStatus } from '../types/float'
 const props = defineProps<{ layout: ELayout; lyricsOnly?: boolean }>()
 
 const { track, seekTo } = usePlayback()
-const { lyrics, lines, status, activeIndex, isCorrected, pin, resetTiming } = useLyrics()
+const { lyrics, lines, status, activeIndex, isCorrected, pin, pinAdjacent, resetTiming } = useLyrics()
+const keyTarget = inject(keyTargetKey)
 
 const scroller = ref<HTMLElement | null>(null)
 /** False while the user scrolls by hand; the view stops following the song. */
@@ -33,7 +35,7 @@ const message = computed(() => {
 
 const footnote = computed(() => {
   if (isSynced.value) return 'Synced to playback'
-  if (isEstimated.value) return 'Estimated · click each line as it starts'
+  if (isEstimated.value) return 'Estimated · click a line or press ↓ as it starts'
   return status.value === ELyricsStatus.Unsynced ? 'These lyrics aren’t time-synced' : ''
 })
 
@@ -68,21 +70,45 @@ function resumeFollowing(): void {
 }
 
 function onScrollKey(event: KeyboardEvent): void {
+  // In estimated mode the up and down arrows time lines instead of scrolling.
+  if (isEstimated.value && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) return
   if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) pauseFollowing()
 }
 
+/** Shows the newly pinned line, even if the user had scrolled away. */
+async function followPinnedLine(): Promise<void> {
+  following.value = true
+  await nextTick()
+  centerActiveLine(true)
+}
+
 /** Synced: jump to the line. Estimated: the line starts now. */
-async function selectLine(index: number, startMs: number): Promise<void> {
+function selectLine(index: number, startMs: number): void {
   if (isEstimated.value) {
     pin(index)
-    following.value = true
-    await nextTick()
-    centerActiveLine(true)
+    followPinnedLine()
   } else if (isSynced.value) {
     seekTo(startMs)
     following.value = true
   }
 }
+
+/** Down: the next line starts now. Up: the previous one does. */
+function onTimingKey(event: Event): void {
+  const key = event as KeyboardEvent
+  if (!isEstimated.value || key.defaultPrevented) return
+  if (key.ctrlKey || key.metaKey || key.altKey || key.shiftKey) return
+  if (key.key !== 'ArrowDown' && key.key !== 'ArrowUp') return
+  // Also stops the arrows scrolling the lyrics or moving the seek bar.
+  key.preventDefault()
+  // A held key must not run through the song.
+  if (key.repeat) return
+  pinAdjacent(key.key === 'ArrowDown' ? 1 : -1)
+  followPinnedLine()
+}
+
+onMounted(() => keyTarget?.addEventListener('keydown', onTimingKey))
+onBeforeUnmount(() => keyTarget?.removeEventListener('keydown', onTimingKey))
 
 watch(activeIndex, () => {
   if (following.value) centerActiveLine(true)

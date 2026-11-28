@@ -1,8 +1,19 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { fetchLyrics } from '../services/lyrics'
-import { estimateLines, loadAnchors, pinLine, saveAnchors } from '../services/timing'
+import {
+  adjacentLine,
+  estimateLines,
+  loadAnchors,
+  pinLine,
+  saveAnchors,
+} from '../services/timing'
 import { ELyricsStatus, type ILineAnchor, type ILyrics } from '../types/float'
 import { usePlayback } from './usePlayback'
+
+/** After this long without a pin, stepping starts from the highlighted line again. */
+const STEP_MEMORY_MS = 30000
+/** In an uncorrected song, Down this early marks the first line. */
+const OPENING_MS = 30000
 
 // Remembers the last result so collapsing and expanding does not refetch.
 let cache: { uri: string; lyrics: ILyrics | null } | null = null
@@ -16,9 +27,12 @@ export function useLyrics() {
   /** Pinned lines of the displayed track; used only for estimated timing. */
   const anchors = shallowRef<ILineAnchor[]>([])
   let lyricsUri = ''
+  /** The line pinned most recently, which keyboard stepping continues from. */
+  let lastPin: ILineAnchor | null = null
 
   function apply(uri: string, result: ILyrics | null): void {
     lyricsUri = uri
+    lastPin = null
     anchors.value = result && !result.synced ? loadAnchors(uri, result.lines) : []
     lyrics.value = result
     if (!result) status.value = ELyricsStatus.Unavailable
@@ -76,10 +90,36 @@ export function useLyrics() {
 
   /** Corrects the estimate: the given line starts at the current position. */
   function pin(index: number): void {
-    setAnchors(pinLine(anchors.value, index, Math.floor(refreshProgress())))
+    if (status.value !== ELyricsStatus.Estimated || track.value?.uri !== lyricsUri) return
+    const ms = Math.floor(refreshProgress())
+    lastPin = { index, ms }
+    setAnchors(pinLine(anchors.value, index, ms))
+  }
+
+  /**
+   * Pins the line after (or before) the last pinned one. The highlight is not
+   * used while stepping because the estimate may already have moved ahead.
+   */
+  function pinAdjacent(step: 1 | -1): void {
+    if (status.value !== ELyricsStatus.Estimated) return
+    const position = refreshProgress()
+    const sinceLast = lastPin ? position - lastPin.ms : -1
+    // Seeking back or pausing the stepping for a while makes the memory stale.
+    const continuing = sinceLast >= 0 && sinceLast <= STEP_MEMORY_MS
+    // The estimate may highlight the first lines before the vocals have begun.
+    const opening = step === 1 && !anchors.value.length && position <= OPENING_MS
+    let from = continuing ? lastPin!.index : activeIndex.value
+    if (opening) from = -1
+    const index = adjacentLine(lines.value, from, step)
+    if (index !== null) pin(index)
+  }
+
+  function resetTiming(): void {
+    lastPin = null
+    setAnchors([])
   }
 
   const isCorrected = computed(() => anchors.value.length > 0)
 
-  return { lyrics, lines, status, activeIndex, isCorrected, pin, resetTiming: () => setAnchors([]) }
+  return { lyrics, lines, status, activeIndex, isCorrected, pin, pinAdjacent, resetTiming }
 }
