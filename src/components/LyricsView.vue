@@ -14,6 +14,8 @@ const keyTarget = inject(keyTargetKey)
 const scroller = ref<HTMLElement | null>(null)
 /** False while the user scrolls by hand; the view stops following the song. */
 const following = ref(true)
+/** The lyric area was focused by clicking a line, so it needs no focus ring. */
+const focusedByClick = ref(false)
 
 const isSynced = computed(() => status.value === ELyricsStatus.Synced)
 const isEstimated = computed(() => status.value === ELyricsStatus.Estimated)
@@ -84,6 +86,10 @@ async function followPinnedLine(): Promise<void> {
 
 /** Synced: jump to the line. Estimated: the line starts now. */
 function selectLine(index: number, startMs: number): void {
+  // Left on the clicked line, focus would draw a ring there at the next key
+  // press, and Space or Enter would select that old line again.
+  focusedByClick.value = true
+  scroller.value?.focus({ preventScroll: true })
   if (isEstimated.value) {
     pin(index)
     followPinnedLine()
@@ -165,11 +171,13 @@ onMounted(() => centerActiveLine(false))
       v-if="lyrics"
       ref="scroller"
       class="fl-lyrics__scroll"
+      :class="{ 'is-click-focus': focusedByClick }"
       tabindex="0"
       :aria-label="track ? `Lyrics for ${track.title}` : 'Lyrics'"
       @wheel.passive="pauseFollowing"
       @touchmove.passive="pauseFollowing"
       @keydown="onScrollKey"
+      @blur="focusedByClick = false"
     >
       <ol class="fl-lyrics__lines">
         <li
